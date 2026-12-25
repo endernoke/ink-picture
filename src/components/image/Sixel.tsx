@@ -4,7 +4,6 @@ import useBackgroundColor from "../../hooks/useBackgroundColor.js";
 import { useDirectRenderer } from "../../hooks/useDirectRenderer.js";
 import { useImage } from "../../hooks/useImage.js";
 import { useMeasuredSize } from "../../hooks/useMeasuredSize.js";
-import usePosition from "../../hooks/usePosition.js";
 import { useTerminalInfo } from "../../InkPictureProvider.js";
 import { renderSixel } from "../../renderers/sixel.js";
 import ImageBox from "../ImageBox.js";
@@ -20,7 +19,6 @@ function SixelImage(props: ImageProps) {
     height,
   );
 
-  const componentPosition = usePosition(containerRef);
   const inheritedBackgroundColor = useBackgroundColor(containerRef);
 
   const pixelWidth = resolvedWidth * (terminalInfo?.cellWidth ?? 0);
@@ -40,12 +38,10 @@ function SixelImage(props: ImageProps) {
   }, [imageData]);
 
   useDirectRenderer({
-    enabled: !!imageOutput && !!componentPosition,
+    containerRef,
+    enabled: !!imageOutput,
     imageOutput: imageOutput ?? "",
-    position: componentPosition,
     stdout,
-    width: resolvedWidth,
-    height: resolvedHeight,
     backgroundColor: inheritedBackgroundColor,
   });
 

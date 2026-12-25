@@ -11,6 +11,7 @@ import BrailleImage from "./Braille.js";
 import HalfBlockImage from "./HalfBlock.js";
 import ITerm2Image from "./ITerm2.js";
 import KittyImage from "./Kitty.js";
+import KittyVirtualImage from "./KittyVirtual.js";
 import type { ImageProps } from "./protocol.js";
 import SixelImage from "./Sixel.js";
 
@@ -20,6 +21,7 @@ const imageProtocols = {
   halfBlock: HalfBlockImage,
   iterm2: ITerm2Image,
   kitty: KittyImage,
+  kittyVirtual: KittyVirtualImage,
   sixel: SixelImage,
 };
 
@@ -49,9 +51,7 @@ function Image({
   const isScreenReaderEnabled = useIsScreenReaderEnabled();
   const terminalInfo = useTerminalInfo();
   const { stdout } = useStdout();
-  const protocol = useProtocol(
-    typeof specifiedProtocol === "string" ? specifiedProtocol : undefined,
-  );
+  const protocol = useProtocol();
 
   const { containerRef, resolvedWidth, resolvedHeight } = useMeasuredSize(
     width,
@@ -76,6 +76,7 @@ function Image({
     if (visibility === "full") return protocol;
 
     if (
+      protocol === "kittyVirtual" ||
       protocol === "ascii" ||
       protocol === "braille" ||
       protocol === "halfBlock"

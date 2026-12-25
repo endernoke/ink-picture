@@ -29,7 +29,12 @@ export function App() {
   });
 
   return (
-    <TerminalInfoProvider>
+    <TerminalInfoProvider
+      terminalInfo={{
+        // Suppress kittyVirtual
+        supportsKittyGraphics: false,
+      }}
+    >
       <Box flexDirection="row">
         <Box
           flexDirection="column"

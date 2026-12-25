@@ -1,28 +1,27 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { useOnRender } from "../InkPictureProvider.js";
+import type { DOMElement } from "ink";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { cursorForward, cursorUp } from "../utils/ansiEscapes.js";
 import bgColorize from "../utils/bgColorize.js";
-import type { Position } from "./usePosition.js";
+import { addInkLayoutListener } from "../utils/inkLayoutListener.js";
+import { useOnInkRender } from "./useOnInkRender.js";
+import { computePosition, type Position } from "./usePosition.js";
 import { defaultVisibility } from "./useVisibility.js";
 
 interface DirectRendererOptions {
+  containerRef: RefObject<DOMElement | null>;
   enabled: boolean;
   imageOutput: string;
-  position: Position | undefined;
   stdout: NodeJS.WriteStream;
-  width: number;
-  height: number;
   backgroundColor?: string;
 }
 
-function writeImageToStdout(
-  pos: Position,
-  output: string,
-  stream: NodeJS.WriteStream,
-  w: number,
-  h: number,
-): { row: number; col: number; width: number; height: number } {
-  stream.write("\x1b7");
+function moveCursorTo(pos: Position, stream: NodeJS.WriteStream) {
   stream.write(
     cursorUp(pos.appHeight - pos.row, {
       appHeight: pos.appHeight,
@@ -31,74 +30,109 @@ function writeImageToStdout(
   );
   stream.write("\r");
   stream.write(cursorForward(pos.col));
+}
+
+function writeImageToStdout(
+  pos: Position,
+  output: string,
+  stream: NodeJS.WriteStream,
+) {
+  stream.write("\x1b7");
+  moveCursorTo(pos, stream);
   stream.write(output);
   stream.write("\x1b8");
+}
 
-  return {
-    row: stream.rows - pos.appHeight + pos.row,
-    col: pos.col,
-    width: w,
-    height: h,
-  };
+function eraseArea(
+  area: Position,
+  stream: NodeJS.WriteStream,
+  backgroundColor: string | undefined,
+) {
+  const blank = " ".repeat(area.width);
+
+  stream.write("\x1b7");
+  moveCursorTo(area, stream);
+  for (let i = 0; i < area.height; i++) {
+    stream.write("\r");
+    stream.write(cursorForward(area.col));
+    stream.write(backgroundColor ? bgColorize(blank, backgroundColor) : blank);
+    stream.write("\n");
+  }
+  stream.write("\x1b8");
+}
+
+function isSamePlace(a: Position, b: Position) {
+  return (
+    a.col === b.col &&
+    a.row === b.row &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.appHeight === b.appHeight
+  );
 }
 
 export function useDirectRenderer(options: DirectRendererOptions) {
-  const { position, stdout, backgroundColor } = options;
+  const { containerRef } = options;
   const shouldCleanupRef = useRef(true);
-  const previousBboxRef = useRef<
-    { row: number; col: number; width: number; height: number } | undefined
-  >(undefined);
+  const paintedRef = useRef<Position | undefined>(undefined);
 
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
   const writeNow = useCallback(() => {
     const opt = optionsRef.current;
-    if (!opt.enabled || !opt.position) return;
+    if (!opt.enabled) return;
+    // Read the layout at paint time, so the image always lands where the
+    // frame Ink just wrote has it.
+    const position = computePosition(opt.containerRef.current);
+    if (!position) return;
     if (
-      defaultVisibility(opt.position, opt.stdout.rows, opt.stdout.columns) !==
+      defaultVisibility(position, opt.stdout.rows, opt.stdout.columns) !==
       "full"
     )
       return;
 
-    previousBboxRef.current = writeImageToStdout(
-      opt.position,
-      opt.imageOutput,
-      opt.stdout,
-      opt.width,
-      opt.height,
-    );
+    writeImageToStdout(position, opt.imageOutput, opt.stdout);
+    paintedRef.current = position;
   }, []);
 
-  // Repaint after every React render commit, since Ink clears the terminal
-  // on each render cycle, wiping any direct-to-stdout image output.
-  useOnRender(writeNow);
+  // Repaint after every frame Ink writes, since Ink clears the terminal on
+  // each render cycle, wiping any direct-to-stdout image output.
+  useOnInkRender(containerRef, writeNow);
 
+  const erasePainted = useCallback(() => {
+    const painted = paintedRef.current;
+    if (!painted) return;
+    paintedRef.current = undefined;
+
+    const opt = optionsRef.current;
+    eraseArea(painted, opt.stdout, opt.backgroundColor);
+  }, []);
+
+  // When the image moves, erase it from where it was painted. Ink skips
+  // writing a frame whose text is unchanged, which would leave the old image
+  // on screen. This runs synchronously in the layout pass, before Ink writes,
+  // while the cursor is still where the last paint measured from.
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) return;
+
+    return addInkLayoutListener(node, () => {
+      const painted = paintedRef.current;
+      if (!painted) return;
+
+      const position = computePosition(containerRef.current);
+      if (position && isSamePlace(position, painted)) return;
+
+      erasePainted();
+    });
+  }, [containerRef, erasePainted]);
+
+  // Erase the image when this component re-renders or unmounts
   useLayoutEffect(() => {
     return () => {
       if (!shouldCleanupRef.current) return;
-
-      const bbox = previousBboxRef.current;
-      if (!bbox || !position) return;
-
-      stdout.write("\x1b7");
-      stdout.write(
-        cursorUp(position.appHeight - position.row, {
-          appHeight: position.appHeight,
-          terminalHeight: stdout.rows,
-        }),
-      );
-      for (let i = 0; i < bbox.height; i++) {
-        stdout.write("\r");
-        stdout.write(cursorForward(bbox.col));
-        if (backgroundColor) {
-          stdout.write(bgColorize(" ".repeat(bbox.width), backgroundColor));
-        } else {
-          stdout.write(" ".repeat(bbox.width));
-        }
-        stdout.write("\n");
-      }
-      stdout.write("\x1b8");
+      erasePainted();
     };
   });
 

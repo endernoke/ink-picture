@@ -2,7 +2,8 @@ import { useStdout } from "ink";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useImage } from "../../hooks/useImage.js";
 import { useMeasuredSize } from "../../hooks/useMeasuredSize.js";
-import usePosition from "../../hooks/usePosition.js";
+import { useOnInkRender } from "../../hooks/useOnInkRender.js";
+import { computePosition, type Position } from "../../hooks/usePosition.js";
 import { defaultVisibility } from "../../hooks/useVisibility.js";
 import { useTerminalInfo } from "../../InkPictureProvider.js";
 import {
@@ -25,8 +26,6 @@ function KittyImage(props: ImageProps) {
     height,
   );
 
-  const componentPosition = usePosition(containerRef);
-
   const pixelWidth = resolvedWidth * (terminalInfo?.cellWidth ?? 0);
   const pixelHeight = resolvedHeight * (terminalInfo?.cellHeight ?? 0);
 
@@ -40,7 +39,6 @@ function KittyImage(props: ImageProps) {
 
   const [imageId, setImageId] = useState<number | undefined>(undefined);
   const shouldCleanupRef = useRef(true);
-  const wasPlacedRef = useRef(false);
 
   useEffect(() => {
     if (!imageData) return;
@@ -54,37 +52,65 @@ function KittyImage(props: ImageProps) {
     setImageId(id);
   }, [imageData, stdout.write]);
 
-  useEffect(() => {
-    if (!imageId) return;
-    if (!componentPosition) return;
+  const imageIdRef = useRef(imageId);
+  imageIdRef.current = imageId;
+  const lastPlacementRef = useRef<
+    { imageId: number; position: Position; terminalRows: number } | undefined
+  >(undefined);
 
-    if (
-      defaultVisibility(componentPosition, stdout.rows, stdout.columns) !==
-      "full"
-    ) {
-      if (wasPlacedRef.current) {
-        stdout.write(makeKittyDeletion(imageId, 1));
-        wasPlacedRef.current = false;
+  // Kitty placements survive Ink's redraws, so unlike sixel and iTerm2 the
+  // placement is only rewritten when the image or its position changed. It is
+  // checked after every frame Ink writes, against the layout at that moment,
+  // because the placement is positioned relative to the cursor.
+  const place = useCallback(() => {
+    const id = imageIdRef.current;
+    if (!id) return;
+
+    const position = computePosition(containerRef.current);
+    if (!position) return;
+
+    if (defaultVisibility(position, stdout.rows, stdout.columns) !== "full") {
+      if (lastPlacementRef.current) {
+        stdout.write(makeKittyDeletion(lastPlacementRef.current.imageId, 1));
+        lastPlacementRef.current = undefined;
       }
+      return;
+    }
+
+    const last = lastPlacementRef.current;
+    if (
+      last &&
+      last.imageId === id &&
+      last.terminalRows === stdout.rows &&
+      last.position.col === position.col &&
+      last.position.row === position.row &&
+      last.position.appHeight === position.appHeight
+    ) {
       return;
     }
 
     stdout.write("\x1b7");
     stdout.write(
-      cursorUp(componentPosition.appHeight - componentPosition.row, {
-        appHeight: componentPosition.appHeight,
+      cursorUp(position.appHeight - position.row, {
+        appHeight: position.appHeight,
         terminalHeight: stdout.rows,
       }),
     );
     stdout.write("\r");
-    stdout.write(cursorForward(componentPosition.col));
+    stdout.write(cursorForward(position.col));
 
-    stdout.write(makeKittyPlacement(imageId, 1));
+    stdout.write(makeKittyPlacement(id, 1));
 
     stdout.write("\x1b8");
 
-    wasPlacedRef.current = true;
-  });
+    lastPlacementRef.current = {
+      imageId: id,
+      position,
+      terminalRows: stdout.rows,
+    };
+  }, [containerRef, stdout]);
+
+  useOnInkRender(containerRef, place);
 
   const onExit = useCallback(() => {
     shouldCleanupRef.current = false;

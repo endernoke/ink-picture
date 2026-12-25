@@ -15,12 +15,13 @@
     "default": "./build/index.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "packageManager": "pnpm@11.5.1",
   "scripts": {
     "format": "biome format --write",
     "example": "node --loader=ts-node/esm --no-warnings examples/protocols.tsx",
+    "example:visibility": "node --loader=ts-node/esm --no-warnings examples/visibility.tsx",
     "build": "tsc",
     "prepare": "husky",
     "lint": "biome check",
@@ -49,7 +50,7 @@
     "terminal"
   ],
   "devDependencies": {
-    "@biomejs/biome": "2.5.1",
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.61.1",
     "@types/node": "^26.0.1",
     "@types/node-fetch": "^2.6.13",
@@ -66,8 +67,8 @@
     "vitest": "^4.1.9"
   },
   "peerDependencies": {
-    "ink": ">=5",
-    "react": ">=18"
+    "ink": ">=7",
+    "react": ">=19.2.0"
   },
   "dependencies": {
     "chalk": "^5.6.2",

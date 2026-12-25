@@ -10,28 +10,22 @@ const KITTY_QUERY = "\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\";
 const ITERM_CELL_SIZE_QUERY = "\x1b]1337;ReportCellSize\x07";
 const DEVICE_ATTRIBUTES_QUERY = "\x1b[c";
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally parsing escape sequence responses
+// biome-ignore-start lint/suspicious/noControlCharactersInRegex: Intentionally parsing escape sequence responses
 const CELL_SIZE_REGEX = /\x1b\[6;(\d+);(\d+);?t/;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally parsing escape sequence responses
 const TERMINAL_SIZE_REGEX = /\x1b\[4;(\d+);(\d+);?t/;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally parsing escape sequence responses
-const KITTY_RESPONSE_REGEX = /\x1b_Gi=31;(.+?)\x1b\\/;
-const ITERM_CELL_SIZE_REGEX = /ReportCellSize=([\d.]+);([\d.]+);([\d.]+)/;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally parsing escape sequence responses
+const KITTY_RESPONSE_REGEX = /\x1b_G(?:[^;]*,)?i=31(?:,[^;]*)?;(.+?)\x1b\\/;
+const ITERM_CELL_SIZE_REGEX =
+  /\x1b\]1337;ReportCellSize=([\d.]+);([\d.]+);([\d.]+)(?:\x07|\x1b\\)/;
 const DEVICE_ATTRIBUTES_REGEX = /\x1b\[\?(\d+(?:;\d+)*)c/;
+// biome-ignore-end lint/suspicious/noControlCharactersInRegex: Intentionally parsing escape sequence responses
 
 const RESPONSE_PATTERNS_FOR_STRIPPING: RegExp[] = [
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally stripping escape sequence responses
-  /\x1b\[6;\d+;\d+;?t/g,
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally stripping escape sequence responses
-  /\x1b\[4;\d+;\d+;?t/g,
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally stripping escape sequence responses
-  /\x1b_Gi=31;.+?\x1b\\/g,
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally stripping escape sequence responses
-  /\x1b\]1337;ReportCellSize=[\d.]+;[\d.]+;[\d.]+\x07/g,
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: Intentionally stripping escape sequence responses
-  /\x1b\[\?\d+(?:;\d+)*c/g,
-];
+  CELL_SIZE_REGEX,
+  TERMINAL_SIZE_REGEX,
+  KITTY_RESPONSE_REGEX,
+  ITERM_CELL_SIZE_REGEX,
+  DEVICE_ATTRIBUTES_REGEX,
+].map((regex) => new RegExp(regex.source, "g"));
 
 export interface TerminalQueryResult {
   cellWidth: number | undefined;

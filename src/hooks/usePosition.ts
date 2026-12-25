@@ -1,12 +1,6 @@
 import type { DOMElement } from "ink";
-import {
-  type RefObject,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { useInkPictureConfig } from "../InkPictureProvider.js";
+import { type RefObject, useCallback, useEffect, useState } from "react";
+import { addInkLayoutListener } from "../utils/inkLayoutListener.js";
 
 export type Position = {
   /**
@@ -36,6 +30,43 @@ export type Position = {
 };
 
 /**
+ * Compute the position and dimensions of a mounted element from the current
+ * Yoga layout. This is always in sync with the layout Ink renders from.
+ */
+export function computePosition(node: DOMElement | null): Position | undefined {
+  if (!node?.yogaNode) {
+    return undefined;
+  }
+
+  // Calculate absolute position by traversing up the tree
+  let col = 0;
+  let row = 0;
+  let appWidth = 0;
+  let appHeight = 0;
+  let currentNode: DOMElement | undefined = node;
+
+  while (currentNode) {
+    if (currentNode.yogaNode) {
+      col += currentNode.yogaNode.getComputedLeft();
+      row += currentNode.yogaNode.getComputedTop();
+      appWidth = currentNode.yogaNode.getComputedWidth();
+      appHeight = currentNode.yogaNode.getComputedHeight();
+    }
+
+    currentNode = currentNode.parentNode;
+  }
+
+  return {
+    col,
+    row,
+    width: node.yogaNode.getComputedWidth(),
+    height: node.yogaNode.getComputedHeight(),
+    appWidth,
+    appHeight,
+  };
+}
+
+/**
  * Get the current position and dimensions of a mounted component in terminal cells.
  *
  * @param ref - React ref pointing to a Box component
@@ -47,39 +78,10 @@ const usePosition = (
   const [position, setPosition] = useState<Position | undefined>(undefined);
 
   const updatePosition = useCallback(() => {
-    const node = ref.current;
-    if (!node?.yogaNode) {
+    const newPosition = computePosition(ref.current);
+    if (!newPosition) {
       return;
     }
-
-    const { yogaNode } = node;
-
-    // Calculate absolute position by traversing up the tree
-    let absoluteCol = 0;
-    let absoluteRow = 0;
-    let appWidth = 0;
-    let appHeight = 0;
-    let currentNode: DOMElement | undefined = node;
-
-    while (currentNode) {
-      if (currentNode.yogaNode) {
-        absoluteCol += currentNode.yogaNode.getComputedLeft();
-        absoluteRow += currentNode.yogaNode.getComputedTop();
-        appWidth = currentNode.yogaNode.getComputedWidth();
-        appHeight = currentNode.yogaNode.getComputedHeight();
-      }
-
-      currentNode = currentNode.parentNode;
-    }
-
-    const newPosition: Position = {
-      col: absoluteCol,
-      row: absoluteRow,
-      width: yogaNode.getComputedWidth(),
-      height: yogaNode.getComputedHeight(),
-      appWidth,
-      appHeight,
-    };
 
     setPosition((previousPosition) => {
       // Only update if position actually changed to avoid unnecessary re-renders
@@ -105,31 +107,14 @@ const usePosition = (
     updatePosition();
   });
 
-  // Poll to detect layout changes that happen without re-rendering
-  // e.g. parent layout changes, where React bails out from re-rendering children
-  const config = useInkPictureConfig();
-  const configRef = useRef(config);
-  configRef.current = config;
-
+  // Layout can also change without this component re-rendering (a sibling or
+  // parent changes, or the terminal is resized), so recompute on every layout
+  // pass of the app.
   useEffect(() => {
-    let timeout: ReturnType<typeof setTimeout>;
-
-    function schedule() {
-      timeout = setTimeout(tick, configRef.current.pollIntervalMs);
-      timeout.unref();
-    }
-
-    function tick() {
-      updatePosition();
-      schedule();
-    }
-
-    schedule();
-
-    return () => {
-      clearTimeout(timeout);
-    };
-  }, [updatePosition]);
+    const node = ref.current;
+    if (!node) return;
+    return addInkLayoutListener(node, updatePosition);
+  }, [ref, updatePosition]);
 
   return position;
 };
