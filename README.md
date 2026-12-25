@@ -25,9 +25,9 @@ npm install ink-picture
 ## Quick Start
 
 ```tsx
-import React from 'react';
-import {Box, render} from 'ink';
-import Image, {InkPictureProvider} from 'ink-picture';
+import React from "react";
+import { Box, render } from "ink";
+import Image, { InkPictureProvider } from "ink-picture";
 
 function App() {
   return (
@@ -120,7 +120,7 @@ type: `string`
 Alternative text displayed during image loading and error. It is also used in Ink's screen reader mode.
 
 ```tsx
-<Image src="path/to/image.png" alt="a close-up shot of a red brick house" />
+<Image src="path/to/image.png" alt="a close-up shot of a red brick house" />;
 ```
 
 #### `objectFit` (optional)
@@ -150,18 +150,18 @@ Controls how the image is resized to fit the dimensions given by `width` and `he
 
 type: `ImageProtocolName | ImageProtocolHint`
 
-`ImageProtocolName` is one of `"kitty" | "sixel" | "iterm2" | "halfBlock" | "braille" | "ascii"`. See [Rendering protocols](#rendering-protocols) for details.
+`ImageProtocolName` is one of `"kitty" | "kittyVirtual" | "sixel" | "iterm2" | "halfBlock" | "braille" | "ascii"`. See [Rendering protocols](#rendering-protocols) for details.
 
 `ImageProtocolHint` is an object containing one or more key-value pairs of `Visibility: ImageProtocolName`.
 
-If `protocol` is not set, the image will be rendered using a graphical rendering protocol when it is fully visible, if the terminal supports it. A text-based protocol will be used when the image is or becomes partially or entirely outside the terminal viewport.
+If `protocol` is not set, the image will be rendered using a graphical rendering protocol when it is fully visible, if the terminal supports it. Kitty Unicode placeholder mode, if supported, or a text-based protocol will be used when the image is partially or entirely outside the terminal viewport.
 
 <details>
   <summary>Learn why</summary>
 
-Graphical rendering protocols work by moving the cursor to the top-left of the image's location using ANSI escape sequences, and then writing the image data to `stdout`. However, the cursor cannot be positioned outside of the terminal's viewport (e.g. negative row or column indices); it will simply be clipped to the edge of the terminal. If we attempt to write an image that is outside of the terminal viewport, the image will be dislocated.
+Most graphical rendering protocols work by moving the cursor to the top-left of the image's location using ANSI escape sequences, and then writing the image data to `stdout`. However, the cursor cannot be positioned outside of the terminal's viewport (e.g. negative row or column indices); it will simply be clipped to the edge of the terminal. Images will be dislocated.
 
-This is not a problem for text-based protocols because they follow Ink's normal rendering cycle. Overflow content will be clipped internally by Ink, and Ink clears the entire terminal before writing a new frame if the app is taller than the number of terminal rows.
+This is not a problem for Kitty Unicode placeholder mode or text-based protocols because they follow Ink's normal rendering cycle. Overflow content will be clipped internally by Ink, and Ink clears the entire terminal before writing a new frame if the app is taller than the number of terminal rows.
 
 Given this, the `Image` component dynamically switches to a text-based protocol for overflown images so at least something is safely shown.
 
@@ -179,11 +179,19 @@ If an `ImageProtocolHint` object is passed, the image will be rendered using the
   protocol="sixel"
 />
 
-// Image will be rendered with kitty graphics protocol when fully visible,
+// Image will be rendered with sixels when fully visible,
 // and fall back to a text-based protocol otherwise.
 <Image
   src="path/to/image.png"
-  protocol={{ "full": "kitty" }}
+  protocol={{ "full": "sixel" }}
+/>
+
+// Image will always be rendered with kitty Unicode placeholder mode
+// regardless of visibility, since Ink is able to properly manipulate
+// its underlying unicode characters as plain text
+<Image
+  src="path/to/image.png"
+  protocol="kittyVirtual"
 />
 ```
 
@@ -221,17 +229,17 @@ type: `Partial<TerminalInfo>`
 
 Override detected terminal information and capabilities. Provide one or more of the following:
 
-| Field                    | Description                                                 |
-| ------------------------ | ----------------------------------------------------------- |
-| `terminalWidth`          | Terminal viewport width in pixels                           |
-| `terminalHeight`         | Terminal viewport height in pixels                          |
-| `cellWidth`              | Width of each terminal cell in pixels                       |
-| `cellHeight`             | Height of each terminal cell in pixels                      |
-| `supportsUnicode`        | Whether the terminal supports Unicode                       |
-| `supportsColor`          | Whether the terminal supports colored output                |
-| `supportsSixelGraphics`  | Whether the terminal supports Sixels                        |
-| `supportsKittyGraphics`  | Whether the terminal supports the Kitty Graphics Protocol   |
-| `supportsITerm2Graphics` | Whether the terminal supports iTerm2 Inline Images Protocol |
+| Field                    | Description                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `terminalWidth`          | Terminal viewport width in pixels                                                 |
+| `terminalHeight`         | Terminal viewport height in pixels                                                |
+| `cellWidth`              | Width of each terminal cell in pixels                                             |
+| `cellHeight`             | Height of each terminal cell in pixels                                            |
+| `supportsUnicode`        | Whether the terminal supports Unicode                                             |
+| `supportsColor`          | Whether the terminal supports colored output                                      |
+| `supportsSixelGraphics`  | Whether the terminal supports Sixels                                              |
+| `supportsKittyGraphics`  | Whether the terminal confirms both Kitty graphics and Unicode placeholder support |
+| `supportsITerm2Graphics` | Whether the terminal supports iTerm2 Inline Images Protocol                       |
 
 #### `config` (optional)
 
@@ -255,13 +263,13 @@ Callback invoked after terminal capability detection completes. Use this if you 
 
 ```tsx
 <InkPictureProvider
-  config={{cacheSize: 20}}
-  onTerminalInfoDetection={info => {
+  config={{ cacheSize: 20 }}
+  onTerminalInfoDetection={(info) => {
     foo(info);
   }}
 >
   <App />
-</InkPictureProvider>
+</InkPictureProvider>;
 ```
 
 </details>
@@ -278,7 +286,7 @@ import {
   SixelImage,
   KittyImage,
   ITerm2Image,
-} from 'ink-picture';
+} from "ink-picture";
 ```
 
 All protocol components must still be wrapped in `<InkPictureProvider>`. They only handle visibility detection by checking against app and terminal viewport dimensions.
@@ -311,14 +319,15 @@ If `useTerminalInfo()` is used outside of an `InkPictureProvider`, the following
 
 Images can be rendered using one of the following protocols:
 
-| ID          | Name                            | Resolution   | Requirements                            |
-| ----------- | ------------------------------- | ------------ | --------------------------------------- |
-| `kitty`     | Kitty Graphics Protocol         | Full         | Supported terminals                     |
-| `iterm2`    | iTerm2 Inline Images Protocol   | Full         | Supported terminals                     |
-| `sixel`     | Sixel                           | Full         | Sixel support (device attribute `4`)    |
-| `halfBlock` | Colored unicode half-blocks (▄) | 1x2 per cell | Unicode + color support                 |
-| `braille`   | Monochrome Braille patterns     | 2x4 per cell | Unicode support                         |
-| `ascii`     | ASCII art                       | 1x1 per cell | None (color support for colored output) |
+| ID             | Name                            | Resolution   | Requirements                            |
+| -------------- | ------------------------------- | ------------ | --------------------------------------- |
+| `kittyVirtual` | Kitty Unicode placeholder mode  | Full         | Supported terminals                     |
+| `kitty`        | Kitty Graphics Protocol         | Full         | Supported terminals                     |
+| `iterm2`       | iTerm2 Inline Images Protocol   | Full         | Supported terminals                     |
+| `sixel`        | Sixel                           | Full         | Sixel support (device attribute `4`)    |
+| `halfBlock`    | Colored unicode half-blocks (▄) | 1x2 per cell | Unicode + color support                 |
+| `braille`      | Monochrome Braille patterns     | 2x4 per cell | Unicode support                         |
+| `ascii`        | ASCII art                       | 1x1 per cell | None (color support for colored output) |
 
 ### Compatibility with terminal emulators
 
@@ -387,10 +396,10 @@ You can customize visibility detection with the `getVisibility` callback:
     defaultVisibility,
   }) => {
     // Custom logic, e.g. account for a sticky header that overlaps the image
-    if (position.row < 5) return 'partial';
+    if (position.row < 5) return "partial";
     return defaultVisibility;
   }}
-/>
+/>;
 ```
 
 The callback receives a `VisibilityInfo` object:

@@ -1,13 +1,9 @@
+import type { ImageProtocolName } from "../components/image/index.js";
 import type { TerminalInfo } from "../InkPictureProvider.js";
 
 // Heuristic for selecting the best image protocol based on terminal capabilities
-function getBestProtocol(
-  caps: TerminalInfo,
-): "sixel" | "kitty" | "iterm2" | "braille" | "halfBlock" | "ascii" {
-  if (process.env.TERM_PROGRAM === "iTerm.app" && caps.supportsITerm2Graphics) {
-    // Testing has shown that iTerm2 might be adding kitty support in stealth but it's not mature yet
-    return "iterm2";
-  } else if (
+function getBestProtocol(caps: TerminalInfo): ImageProtocolName {
+  if (
     process.env.TERM_PROGRAM === "WarpTerminal" &&
     caps.supportsITerm2Graphics
   ) {
@@ -24,9 +20,9 @@ function getBestProtocol(
   } else if (process.env.KONSOLE_VERSION && caps.supportsKittyGraphics) {
     // Kitty is the only properly working protocol out of the three on Konsole
     // because it has non-standard implementation for overwriting cells containing graphics with text which makes sixel and iterm2 leave artifacts
-    return "kitty";
+    return "kittyVirtual";
   } else if (caps.supportsKittyGraphics) {
-    return "kitty";
+    return "kittyVirtual";
   } else if (caps.supportsITerm2Graphics) {
     return "iterm2";
   } else if (caps.supportsSixelGraphics) {

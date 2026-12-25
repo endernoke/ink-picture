@@ -85,7 +85,7 @@ export interface TerminalInfo {
   supportsColor: boolean;
   /** Whether the terminal supports Sixel graphics protocol */
   supportsSixelGraphics: boolean;
-  /** Whether the terminal supports Kitty graphics protocol */
+  /** Whether the terminal confirms both Kitty graphics and Unicode placeholder support */
   supportsKittyGraphics: boolean;
   /** Whether the terminal supports iTerm2 inline images */
   supportsITerm2Graphics: boolean;

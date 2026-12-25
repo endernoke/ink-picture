@@ -21,6 +21,7 @@
   "scripts": {
     "format": "biome format --write",
     "example": "node --loader=ts-node/esm --no-warnings examples/protocols.tsx",
+    "example:visibility": "node --loader=ts-node/esm --no-warnings examples/visibility.tsx",
     "build": "tsc",
     "prepare": "husky",
     "lint": "biome check",
@@ -49,7 +50,7 @@
     "terminal"
   ],
   "devDependencies": {
-    "@biomejs/biome": "2.5.1",
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.61.1",
     "@types/node": "^26.0.1",
     "@types/node-fetch": "^2.6.13",
