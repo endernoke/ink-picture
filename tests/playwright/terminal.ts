@@ -259,6 +259,15 @@ class TerminalProxy {
     );
   }
 
+  async resize(cols: number, rows: number): Promise<void> {
+    await this._page.evaluate(
+      ([term, cols, rows]) => {
+        (term as Terminal).resize(cols as number, rows as number);
+      },
+      [await this.getTerm(), cols, rows],
+    );
+  }
+
   async getCols(): Promise<number> {
     return this._page.evaluate(
       ([term]) => (term as Terminal).cols,
@@ -325,6 +334,8 @@ interface ExitStatus {
 export interface TerminalProcess {
   waitUntilReady: () => Promise<void>;
   write: (input: string) => Promise<void>;
+  /** Resize both the pseudo-terminal and the xterm.js terminal */
+  resize: (cols: number, rows: number) => Promise<void>;
   output: string;
   waitForExit: () => Promise<ExitStatus>;
   kill: () => Promise<ExitStatus>;
@@ -334,10 +345,12 @@ export async function createTerminalProcess({
   file,
   args,
   terminalProxy,
+  env: extraEnv,
 }: {
   file: string;
   args: string[];
   terminalProxy: TerminalProxy;
+  env?: Record<string, string>;
 }): Promise<TerminalProcess> {
   let exitResolve: (exitStatus: ExitStatus) => void;
 
@@ -355,6 +368,7 @@ export async function createTerminalProcess({
     NODE_NO_WARNINGS: "1",
     CI: "false",
     TS_NODE_TRANSPILE_ONLY: "1",
+    ...extraEnv,
   };
 
   const cols = await terminalProxy.getCols();
@@ -374,6 +388,10 @@ export async function createTerminalProcess({
       // Give TS and Ink time to start up and render UI
       await processReadyPromise;
       pty.write(input);
+    },
+    async resize(cols: number, rows: number) {
+      await terminalProxy.resize(cols, rows);
+      pty.resize(cols, rows);
     },
     kill() {
       pty.kill();
@@ -429,11 +447,13 @@ export async function runFixture(
   fixture: string,
   args: string[],
   terminalProxy: TerminalProxy,
+  env?: Record<string, string>,
 ): Promise<TerminalProcess> {
   const fixturePath = path.join(__dirname, "fixtures", fixture);
   return createTerminalProcess({
     file: "node",
     args: ["--loader=ts-node/esm", fixturePath, ...args],
     terminalProxy,
+    env,
   });
 }

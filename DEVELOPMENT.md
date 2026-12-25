@@ -4,7 +4,7 @@ This document covers the internal architecture and implementation details of ink
 
 ## Architecture overview
 
-ink-picture renders images using two strategies: **text-based protocols** that produce Ink-compatible output, and **graphical protocols** that write escape sequences directly to `stdout`.
+ink-picture renders images using two strategies: **text-based protocols** that produce Ink-compatible output, and **graphical protocols** that write escape sequences directly to `stdout`. `kittyVirtual` sits between the two: it shows real pixels, but is rendered like a text-based protocol (see [Kitty with Unicode placeholders](#kitty-with-unicode-placeholders-kittyvirtual)).
 
 ### Text-based protocols
 
@@ -26,18 +26,25 @@ since the terminal cursor cannot be positioned outside the viewport, graphical p
 2. Images must be repainted after each React render.
    By default, Ink clears the terminal buffer before rendering each frame, which removes any sixel and iterm2 images even if their positions are unchanged. Images will be cleared by Ink on **every re-render in the component tree**, and clearing happens without the image component knowing or re-rendering.
 
-To solve this, the `InkPictureProvider` wraps the app in React's `<Profiler>` component. The `onRender` callback fires synchronously after every React commit in the subtree, signaling `useDirectRenderer` to immediately repaint any sixel or iTerm2 images at their current positions.
+To solve this, `useOnInkRender` subscribes to Ink's layout listeners (`utils/inkLayoutListener.ts`). Ink calls these on its root DOM node right after it recomputes the Yoga layout, which happens on every commit anywhere in the app and on terminal resize, each of which is followed by Ink writing a frame. `useDirectRenderer` uses this to repaint sixel and iTerm2 images at their current positions.
 
-Note that this does not apply to the kitty renderer because kitty graphics do not share the same buffer as text by design. Clearing text or writing characters over kitty images does not clear them.
+The listener set (`internal_layoutListeners` on the root node) is an internal Ink field: it is declared on the exported `DOMElement` type and powers Ink's public `useBoxMetrics` hook, but the `addLayoutListener` helper itself is not exported. It is used instead of React's `<Profiler>` because Profiler callbacks never fire in production builds of React (`NODE_ENV=production`), and because it covers the whole app rather than only a provider's subtree. The "production build of React" Playwright tests guard this.
 
-3. Active polling is required to respond to layout changes.
-   Element positions can be computed after each React render of a component, but layout changes can occur without triggering a re-render (e.g. parent dimensions change). Images may therefore be dislocated immediately after a layout change. To solve this, a polling loop (at `pollIntervalMs`) traverses the Yoga layout tree to detect and propagate position changes.
+The repaint does not happen inside the commit. Ink throttles its output (`maxFps`, 30 by default), so the frame for a commit can reach the terminal tens of milliseconds after the commit. Painting before that write positions the image relative to where the _previous_ frame left the cursor, which is wrong whenever the app's height changed (most visibly on the first frame, when the cursor is still at the top). Painting is therefore deferred until Ink's `waitUntilRenderFlush()` (from `useApp()`) resolves. This forces Ink to flush its throttled frame early while a sixel or iTerm2 image is mounted. If another layout pass happens while a paint is waiting, that paint is skipped: the layout it would read no longer matches the frame it waited for, and the later pass paints once its own frame is written. This is why Ink 7+ is required.
+
+Note that repainting on every commit does not apply to the kitty renderer because kitty graphics do not share the same buffer as text by design. Clearing text or writing characters over kitty images does not clear them. `KittyImage` subscribes to the same per-frame callback, but only rewrites its placement when the image or its position differs from what it last placed.
+
+3. Positions must be read from the layout, not from the last render of the image.
+   Layout changes can move an image without re-rendering it (e.g. a sibling or parent changes size, or the terminal is resized). The renderers therefore keep no position in React state. `useDirectRenderer` and `KittyImage` call `computePosition()` on the container at paint time, so an image is always placed according to the layout Ink just rendered from. Nothing in the library polls on a timer.
+
+   `usePosition` exposes the same calculation as React state, updated on every layout pass. Only `<Image>` uses it, because visibility decides which protocol component to render, and that has to be a render decision. The state can lag behind the layout for a moment during rapid changes, which is another reason the renderers do not paint from it. `tests/playwright/layout.test.ts` checks that the state follows every kind of layout change.
 
 ### `useDirectRenderer` (for Sixel and iTerm2)
 
 Sixel and iTerm2 images share the same rendering mechanism via `useDirectRenderer`:
 
-- Via `useOnRender`, it registers a callback that writes the image output to `stdout` at the element's position after every React commit in the app tree, using ANSI cursor movement sequences. This is driven by React's `<Profiler>` `onRender` hook, so images are repainted exactly when Ink clears the terminal.
+- Via `useOnInkRender`, it registers a callback that writes the image output to `stdout` at the element's position after every frame Ink writes, using ANSI cursor movement sequences, so images are repainted right after Ink clears the terminal.
+- When the element moves, it erases the image from where it was last painted. This runs synchronously in the layout pass, before Ink writes the frame, because Ink skips writing a frame whose text is unchanged and would otherwise leave the old image on screen.
 - On unmount, it fills the image's bounding box with background-colored spaces (or plain spaces) to clean up the area.
 - `useBackgroundColor` walks up the React element tree to find the nearest ancestor with a `backgroundColor` style set, so clean-up spaces match the surrounding background.
 
@@ -46,10 +53,22 @@ Sixel and iTerm2 images share the same rendering mechanism via `useDirectRendere
 Kitty uses a different approach:
 
 - Images are first _uploaded_ to the terminal's image cache via transmit escape sequences, so the image data is only transmitted once per component lifecycle.
-- Images are _placed_ at cursor positions on each re-render with the same placement ID, which would also automatically delete the old placement, achieving flicker-free movement.
+- Images are _placed_ at cursor positions with the same placement ID whenever their position changes, which would also automatically delete the old placement, achieving flicker-free movement.
 - On unmount, a deletion command removes the image from the terminal's cache.
 
 Kitty image IDs are generated by a singleton `KittyIdGenerator` that reuses freed IDs.
+
+### Kitty with Unicode placeholders (`kittyVirtual`)
+
+`kittyVirtual` uses the kitty graphics protocol's [Unicode placeholders](https://sw.kovidgoyal.net/kitty/graphics-protocol/#unicode-placeholders). It displays real pixels, but from Ink's point of view it behaves like a text-based protocol:
+
+- The image is uploaded once, like `kitty`, together with a _virtual_ placement (`U=1`) that has a size in cells but no position on screen. This is the only direct write to `stdout`.
+- The component then renders an ordinary Ink `<Text>` made of the placeholder character `U+10EEEE`, one per cell. Each cell carries its row and column as combining diacritics (`utils/kittyDiacritics.ts`), and the text's foreground color encodes the image ID. The terminal draws the matching part of the image wherever it sees these cells.
+- On unmount, or when the image or its size changes, a deletion command removes the image from the terminal.
+
+Because the placeholders are text in Ink's output, none of the challenges of the graphical protocols apply: there is no cursor positioning, no repainting after each frame and no position tracking, and the image moves, scrolls and gets cleared with the surrounding text. It is also clipped like text, so it keeps working when the image is only partially visible, where the other graphical protocols fall back to a text-based one. Every cell carries both coordinates so that a clipped image still shows the right part.
+
+The size is limited by the number of available diacritics (`maxKittyVirtualSize` cells in each direction); larger images show the error state. When the terminal supports kitty graphics, `getBestProtocol` prefers `kittyVirtual` over `kitty`.
 
 ## Terminal capability detection
 
@@ -75,23 +94,27 @@ src/
 │   │   ├── Braille.tsx         # Braille renderer component
 │   │   ├── HalfBlock.tsx       # Half-block renderer component
 │   │   ├── Kitty.tsx           # Kitty graphics renderer component
+│   │   ├── KittyVirtual.tsx    # Kitty Unicode placeholder renderer component
 │   │   ├── Sixel.tsx           # Sixel renderer component
 │   │   └── ITerm2.tsx          # iTerm2 renderer component
 │   └── ImageBox.tsx            # Shared container with loading and error states
 ├── hooks/
 │   ├── useBackgroundColor.ts   # Inherited background color detection
-│   ├── useDirectRenderer.ts    # Profiler-driven stdout painting for Sixel and iTerm2
+│   ├── useDirectRenderer.ts    # Stdout painting for Sixel and iTerm2 after each Ink frame
+│   ├── useOnInkRender.ts       # Runs a callback after each frame Ink writes
 │   ├── useImage.ts             # Image loading, caching, and resizing
 │   ├── useMeasuredSize.ts      # Percentage dimension resolution
-│   ├── usePosition.ts          # Element position tracking with active polling for layout changes
+│   ├── usePosition.ts          # Element position tracking across layout passes
 │   ├── useProtocol.ts          # Best protocol selection
 │   └── useVisibility.ts        # Viewport visibility detection
 ├── renderers/
+│   ├── index.ts                # Renderer exports
 │   ├── types.ts                # PixelData and PngData types
 │   ├── ascii.ts                # ASCII art generator
 │   ├── braille.ts              # Braille pattern generator
 │   ├── halfBlock.ts            # Half-block color generator
 │   ├── kitty.ts                # Kitty escape sequence generators
+│   ├── kittyVirtual.ts         # Kitty virtual placement and placeholder text generators
 │   ├── iterm2.ts               # iTerm2 escape sequence generator
 │   └── sixel.ts                # Sixel escape sequence generator
 └── utils/
@@ -101,12 +124,13 @@ src/
     ├── getBestProtocol.ts      # Terminal-specific protocol heuristic
     ├── image.ts                # Jimp wrappers: load, resize, pixel/PNG output
     ├── imageCache.ts           # LRU image cache
+    ├── inkLayoutListener.ts    # Subscribes to Ink's layout passes (commit and resize)
+    ├── kittyDiacritics.ts      # Row/column diacritics for Kitty Unicode placeholders
     └── queryTerminal.ts        # Terminal capability detection via escape queries
 ```
 
 ## Testing
 
-````bash
 ```bash
 pnpm format
 pnpm lint [--fix]
@@ -114,7 +138,7 @@ pnpm lint [--fix]
 pnpm test              # Full typecheck + lint + unit + browser tests
 pnpm test:unit         # vitest tests
 pnpm test:browser      # Browser tests using playwright with xterm.js
-````
+```
 
 - Unit tests (`tests/vitest/`) cover renderers, utilities, and hooks that don't require terminal escape sequence interpretation.
 - Browser tests (`tests/playwright/`) spin up a real xterm.js terminal in a headless browser to test graphical protocol rendering and terminal interaction end-to-end.

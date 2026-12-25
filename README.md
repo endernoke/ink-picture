@@ -247,11 +247,9 @@ type: `Partial<InkPictureConfig>`
 
 Configurations for library-wide behavior.
 
-| Field             | Default | Description                                                        |
-| ----------------- | ------- | ------------------------------------------------------------------ |
-| `pollIntervalMs`  | 16      | Interval in milliseconds for polling for layout changes in the app |
-| `paintIntervalMs` | 16      | Unused; will be removed in the next major version.                 |
-| `cacheSize`       | 10      | Maximum number of cached images. Set it to 0 to disable caching    |
+| Field       | Default | Description                                                     |
+| ----------- | ------- | --------------------------------------------------------------- |
+| `cacheSize` | 10      | Maximum number of cached images. Set it to 0 to disable caching |
 
 See [Configuration](#configuration) for details.
 
@@ -374,7 +372,7 @@ When no `protocol` prop is specified, `Image` selects the best protocol automati
 
 <details>
   <summary>Note on graphical protocols (sixel, kitty, iterm2)</summary>
-  Images rendered with sixel and iterm2 protocols may experience flickers during app re-renders. This is because Ink clears the terminal buffer before rendering each frame, which removes any sixel and iterm2 images, even if their positions are unchanged. To work around this, images are repainted after every React render via a React Profiler wrapped in `InkPictureProvider`, so they reappear almost instantly.
+  Images rendered with sixel and iterm2 protocols may experience flickers during app re-renders. This is because Ink clears the terminal buffer before rendering each frame, which removes any sixel and iterm2 images, even if their positions are unchanged. To work around this, images are repainted right after every frame Ink writes, so they reappear almost instantly.
 
 In addition, images rendered with sixel, kitty, and iterm2 protocols may not persist after app exit. This is because these renderers perform image cleanup upon unmount to prevent graphical artifacts, but they cannot distinguish between a regular React component unmount and an app exit. Issues and PRs addressing this bug are much appreciated.
 
@@ -421,11 +419,9 @@ When Ink's screen reader mode is active, `Image` renders an empty `Box` with an 
 
 Configuration can be set through the `config` prop on `<InkPictureProvider>` or via environment variables. Environment variables take precedence over prop values.
 
-| Prop              | Env variable                 | Default | Description                                                        |
-| ----------------- | ---------------------------- | ------- | ------------------------------------------------------------------ |
-| `pollIntervalMs`  | `INK_PICTURE_POLL_INTERVAL`  | `16`    | Interval in milliseconds for polling element layout changes.       |
-| `paintIntervalMs` | `INK_PICTURE_PAINT_INTERVAL` | `16`    | Unused; will be removed in the next major version.                 |
-| `cacheSize`       | `INK_PICTURE_CACHE_SIZE`     | `10`    | Number of decoded images to keep in memory. Set to `0` to disable. |
+| Prop        | Env variable             | Default | Description                                                        |
+| ----------- | ------------------------ | ------- | ------------------------------------------------------------------ |
+| `cacheSize` | `INK_PICTURE_CACHE_SIZE` | `10`    | Number of decoded images to keep in memory. Set to `0` to disable. |
 
 ## Contributing
 

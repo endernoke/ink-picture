@@ -219,6 +219,78 @@ test.describe("percentage sizing", () => {
   });
 });
 
+// Repainting must not depend on anything React strips from production builds
+// (e.g. <Profiler> callbacks never fire under NODE_ENV=production).
+test.describe("production build of React", () => {
+  for (const protocol of advancedImageProtocols) {
+    test(`renders ${protocol} image`, async ({ ctx }) => {
+      const ps = await runFixture(
+        "vertical-offset.tsx",
+        [
+          "--src",
+          "../../examples/images/house.png",
+          "--protocol",
+          protocol,
+          "--appHeight",
+          "4",
+        ],
+        ctx.terminalProxy,
+        { NODE_ENV: "production" },
+      );
+      await expect
+        .poll(
+          async () => {
+            const cells = await ctx.terminalProxy.cellsContainGraphics(
+              0,
+              1,
+              4,
+              2,
+            );
+            return checkCellsHaveGraphics(cells);
+          },
+          {
+            intervals: [1000],
+            timeout: 10000,
+          },
+        )
+        .toBe(true);
+      await ps.kill();
+    });
+  }
+});
+
+test.describe("layout change without image re-render", () => {
+  for (const protocol of advancedImageProtocols) {
+    test(`${protocol} image follows siblings that grow`, async ({ ctx }) => {
+      const ps = await runFixture(
+        "layout-shift.tsx",
+        ["--src", "../../examples/images/house.png", "--protocol", protocol],
+        ctx.terminalProxy,
+      );
+      // After 2 seconds the sibling above the image grows from 0 to 3 rows
+      // and the one below from 0 to 2 rows
+      await expect
+        .poll(
+          async () => {
+            const cells = await ctx.terminalProxy.cellsContainGraphics(
+              0,
+              3,
+              4,
+              2,
+            );
+            return checkCellsHaveGraphics(cells);
+          },
+          {
+            intervals: [1000],
+            timeout: 10000,
+          },
+        )
+        .toBe(true);
+      await ps.kill();
+    });
+  }
+});
+
 const verticalOffsetAppHeightCases = [
   {
     label: "app height < terminal height",
