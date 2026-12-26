@@ -46,11 +46,11 @@ importers:
         specifier: ^19.2.17
         version: 19.2.17
       '@xterm/addon-image':
-        specifier: 0.10.0-beta.197
-        version: 0.10.0-beta.197(@xterm/xterm@6.1.0-beta.197)
+        specifier: 0.10.0-beta.335
+        version: 0.10.0-beta.335(@xterm/xterm@6.1.0-beta.340)
       '@xterm/xterm':
-        specifier: 6.1.0-beta.197
-        version: 6.1.0-beta.197
+        specifier: 6.1.0-beta.340
+        version: 6.1.0-beta.340
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -481,13 +481,13 @@ packages:
     engines: {node: '>=14.6'}
     deprecated: this version has critical issues, please update to the latest version
 
-  '@xterm/addon-image@0.10.0-beta.197':
-    resolution: {integrity: sha512-31oIqBm+Yk3xyYGjBhhp308gDyFywv3JJAWBflycgqZFbvfZ2ju4IvHmvKJhp8qC+0ac6SRAA7XBKGqtoZjcsA==}
+  '@xterm/addon-image@0.10.0-beta.335':
+    resolution: {integrity: sha512-7iGE2455YETmJF+BePQthrC9MKdeMHZ+usY9j4G/U8l8wu7bCukgvAsWu0y1vQYW8UN1s6GQFOESqEhdvVwuew==}
     peerDependencies:
-      '@xterm/xterm': ^6.1.0-beta.197
+      '@xterm/xterm': ^6.1.0-beta.340
 
-  '@xterm/xterm@6.1.0-beta.197':
-    resolution: {integrity: sha512-vzoc8sBcsvFpziSgeVGKZQDT1T/9MmEUKfUDpVqc3slDv7o0SiQCjvPeOF8y1++5vx2xmUn8lfcLnbfdtigtSQ==}
+  '@xterm/xterm@6.1.0-beta.340':
+    resolution: {integrity: sha512-lZcQAUI/CRT5MktEUmmEOo+MIDSEJjuHB2FxNNyJocr9jX114w2r5NL+xgTmCUmXE3YvzC79OnXOvBkLfVs8Gw==}
 
   acorn-walk@8.3.5:
     resolution: {integrity: sha512-HEHNfbars9v4pgpW6SO1KSPkfoS0xVOM/9UzkJltjlsHZmJasxg8aXkuZa7SMf8vKGIBhpUsPluQSqhJFCqebw==}
@@ -1832,11 +1832,11 @@ snapshots:
 
   '@xmldom/xmldom@0.9.10': {}
 
-  '@xterm/addon-image@0.10.0-beta.197(@xterm/xterm@6.1.0-beta.197)':
+  '@xterm/addon-image@0.10.0-beta.335(@xterm/xterm@6.1.0-beta.340)':
     dependencies:
-      '@xterm/xterm': 6.1.0-beta.197
+      '@xterm/xterm': 6.1.0-beta.340
 
-  '@xterm/xterm@6.1.0-beta.197': {}
+  '@xterm/xterm@6.1.0-beta.340': {}
 
   acorn-walk@8.3.5:
     dependencies:

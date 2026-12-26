@@ -108,11 +108,23 @@ test.describe("sixel image across layout changes", () => {
     },
   }, async () => {});
 
-  test.fixme("erases the rows the image was painted on", {
-    annotation: {
-      type: "issue",
-      description:
-        "https://github.com/xtermjs/xterm.js/issues/5860: xterm.js does not clear image cells that are overwritten, so where an erase lands cannot be observed on screen. Only the order of the writes is checked above.",
-    },
-  }, async () => {});
+  test("erases the rows the image was painted on", async ({ ctx }) => {
+    const ps = await start(ctx);
+
+    // Move the image relative to the bottom of the app, so the erase has to
+    // travel a different distance than the first paint did
+    await ps.write("m");
+    await expect
+      .poll(() => ctx.terminalProxy.getBufferAsString(), { timeout: 5000 })
+      .toMatch(/label0\s*\n__READY__\s*\n$/);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await hasGraphics(ctx, imageRow, 2)).toBe(8);
+
+    await ps.write("u");
+    await expect
+      .poll(() => hasGraphics(ctx, 0, imageRow + 2), { timeout: 5000 })
+      .toBe(0);
+
+    await ps.kill();
+  });
 });

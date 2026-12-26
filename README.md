@@ -341,11 +341,11 @@ Use the table below as a reference to check which protocol to use for your termi
 | ------------------------------------------------------ | ----- | -------------- | ----------------------------- |
 | GNOME Terminal                                         | ❌    | ❌             | ❌                            |
 | Ghostty                                                | ❌    | ✅             | ❌                            |
-| iTerm2                                                 | ✅    | ✅ [^1]        | ✅                            |
+| iTerm2                                                 | ✅    | ✅             | ✅                            |
 | Kitty                                                  | ❌    | ✅             | ❌                            |
 | Konsole [^2]                                           | ⚠️    | ✅             | ⚠️                            |
 | Rio                                                    | ✅    | ❌             | ✅                            |
-| xterm.js [^3] <br/> (VS Code integrated terminal) [^4] | ⚠️    | ⚠️             | ⚠️                            |
+| xterm.js [^3] <br/> (VS Code integrated terminal) [^4] | ✅    | ⚠️             | ✅                            |
 | Warp [^5]                                              | ❌    | ⚠️             | ❌                            |
 | WezTerm                                                | ✅    | ⚠️ [^6]        | ✅                            |
 | Windows Terminal                                       | ✅    | ❌             | ❌                            |
@@ -353,9 +353,8 @@ Use the table below as a reference to check which protocol to use for your termi
 
 Please refer to [Are We Sixel Yet?](https://www.arewesixelyet.com/) for a comprehensive (but slightly out-of-date) list of terminals that support Sixel graphics.
 
-[^1]: Needs verification.
 [^2]: sixel and iip images cannot be erased by writing characters over them.
-[^3]: sixel and iip images cannot be erased by writing characters over them due to a [bug](https://github.com/xtermjs/xterm.js/issues/5860); kitty has non-compliant implementation.
+[^3]: kitty has non-compliant implementation.
 [^4]: VS Code integrated terminal uses xterm.js. The settings `terminal.integrated.enableImages` and `terminal.integrated.gpuAcceleration` must be enabled to render graphical images.
 [^5]: Information may be out-of-date. Kitty has non-compliant implementation.
 [^6]: Kitty has non-compliant implementation.
