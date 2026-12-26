@@ -4,12 +4,18 @@ on:
   release:
     types: [ published ]
 permissions:
-  id-token: write # Required for OIDC
   contents: read
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   publish:
+    needs: test
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Required for OIDC
+      contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -26,20 +32,11 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           cache: "pnpm"
 
-      - name: Install node-gyp
-        run: pnpm install --global node-gyp
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Build package
         run: pnpm build
-
-      - name: Install Playwright Browsers
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Run tests
-        run: pnpm test
 
       - name: Publish to npmjs
         run: pnpm publish --access public --no-git-checks

@@ -138,8 +138,24 @@ pnpm lint [--fix]
 
 pnpm test              # Full typecheck + lint + unit + browser tests
 pnpm test:unit         # vitest tests
-pnpm test:browser      # Browser tests using playwright with xterm.js
+pnpm test:browser      # Terminal tests using playwright, with xterm.js and libghostty-vt
+pnpm build:libghostty  # Build libghostty-vt, which the kitty tests need
 ```
 
 - Unit tests (`tests/vitest/`) cover renderers, utilities, and hooks that don't require terminal escape sequence interpretation.
 - Browser tests (`tests/playwright/`) spin up a real xterm.js terminal in a headless browser to test graphical protocol rendering and terminal interaction end-to-end.
+
+### Terminal emulators used by the tests
+
+Fixtures in `tests/playwright/fixtures/` run in a pseudo-terminal, and their output is fed to a terminal emulator whose state the tests then inspect. Two emulators are used, behind the `TestTerminal` interface in `tests/playwright/terminal.ts`:
+
+- **xterm.js** with its image addon, in headless Chromium, for sixel, iTerm2 and general terminal behavior.
+- **libghostty-vt** (the core of Ghostty, `tests/playwright/ghostty/`), for `kitty` and `kittyVirtual`. xterm.js stores kitty images in text cells instead of a seperate graphics layer, so text erases them ([xterm.js#6132](https://github.com/xtermjs/xterm.js/issues/6132)). libghostty-vt keeps kitty images on their own plane and understands placeholders, but has no sixel or iTerm2 support.
+
+libghostty-vt is called through FFI (`koffi`). On Linux and MacOS, `pnpm build:libghostty` builds it from the official source tarballs, which are pinned by version and checksum in `tests/playwright/ghostty/`. The build artifact is cached in `tests/playwright/ghostty/.build/`.
+
+On Windows, `pnpm build:libghostty` downloads the official prebuilt DLL. Note that Windows is untested.
+
+Without the library, the tests that need it are skipped locally. In CI (`CI` set) they fail instead.
+
+To update libghostty-vt, change `VERSION` in `paths.ts` and the checksums in `build.ts` (from the release's `SHA256SUMS`), and the Zig version in the GitHub workflows if the new release asks for another. Enum values and struct layouts are read from the library at runtime (`ghostty_type_json`), so only the function signatures in `libghostty.ts` are declared by hand.

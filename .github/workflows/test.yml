@@ -27,6 +27,7 @@ on:
         "**.yml",
         "**.yaml",
       ]
+  workflow_call:
 
 jobs:
   format:
@@ -47,14 +48,28 @@ jobs:
           node-version: "25.x"
           cache: "pnpm"
 
-      - name: Install node-gyp
-        run: pnpm install --global node-gyp
-
       - name: Install dependencies
         run: pnpm install
 
       - name: Install Playwright Browsers
         run: pnpm exec playwright install --with-deps chromium
+
+      - name: Cache libghostty-vt
+        id: libghostty
+        uses: actions/cache@v6
+        with:
+          path: tests/playwright/ghostty/.build
+          key: libghostty-vt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/playwright/ghostty/paths.ts', 'tests/playwright/ghostty/build.ts') }}
+
+      - name: Install Zig
+        if: steps.libghostty.outputs.cache-hit != 'true'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Build libghostty-vt
+        if: steps.libghostty.outputs.cache-hit != 'true'
+        run: pnpm build:libghostty
 
       - name: Run biome check + tests
         run: pnpm test

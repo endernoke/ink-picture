@@ -434,6 +434,8 @@ Contributions are welcome! To contribute:
 6. Run tests: `pnpm test`
 7. Open a pull request
 
+See [DEVELOPMENT.md](DEVELOPMENT.md) for development setup and details.
+
 ## License
 
 MIT
