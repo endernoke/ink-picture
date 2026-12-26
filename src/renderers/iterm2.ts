@@ -5,7 +5,8 @@ export function renderITerm2(
   options: { width: number; height: number },
 ): string {
   const { data } = png;
-  const { width, height } = options;
+  const width = Math.round(options.width);
+  const height = Math.round(options.height);
 
   return (
     "\x1b]1337;File=" +
