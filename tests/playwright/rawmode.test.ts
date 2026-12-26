@@ -48,15 +48,6 @@ test.describe("TerminalInfoProvider", () => {
     await ps.waitForExit();
     expect(ps.output.includes("sixel")).toBe(true);
   });
-  test("detects kitty graphics support", async ({ ctx }) => {
-    const ps = await runFixture(
-      "terminal-info-provider",
-      [],
-      ctx.terminalProxy,
-    );
-    await ps.waitForExit();
-    expect(ps.output.includes("kitty")).toBe(true);
-  });
   test("doesn't produce any horizontal offset", async ({ ctx }) => {
     const ps = await runFixture("box-border", [], ctx.terminalProxy);
     await ps.waitForExit();

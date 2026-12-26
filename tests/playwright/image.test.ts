@@ -28,14 +28,8 @@ function checkCellsHaveGraphics(
   return true;
 }
 
-const advancedImageProtocols = ["sixel", "iterm2", "kitty"];
-
-function skipKittyTests(t: typeof test, protocol: string) {
-  t.skip(
-    protocol === "kitty",
-    "kitty images are erased by text in xterm.js, https://github.com/xtermjs/xterm.js/issues/6132",
-  );
-}
+// The kitty protocols are tested in kitty.test.ts, in another terminal emulator
+const advancedImageProtocols = ["sixel", "iterm2"];
 
 test.describe("basic rendering", () => {
   test("renders standalone image", async ({ ctx }) => {
@@ -71,7 +65,6 @@ test.describe("basic rendering", () => {
 test.describe("advanced protocols", () => {
   for (const protocol of advancedImageProtocols) {
     test(`renders ${protocol} image`, async ({ ctx }) => {
-      skipKittyTests(test, protocol);
       const ps = await runFixture(
         "simple-image.tsx",
         [
@@ -113,7 +106,6 @@ test.describe("image persistence after exit", () => {
 
   for (const protocol of advancedImageProtocols) {
     test.fail(`${protocol}`, async ({ ctx }) => {
-      skipKittyTests(test, protocol);
       const ps = await runFixture(
         "simple-image.tsx",
         ["--src", "../../examples/images/house.png", "--protocol", protocol],
@@ -230,7 +222,6 @@ test.describe("percentage sizing", () => {
 test.describe("production build of React", () => {
   for (const protocol of advancedImageProtocols) {
     test(`renders ${protocol} image`, async ({ ctx }) => {
-      skipKittyTests(test, protocol);
       const ps = await runFixture(
         "vertical-offset.tsx",
         [
@@ -269,7 +260,6 @@ test.describe("production build of React", () => {
 test.describe("layout change without image re-render", () => {
   for (const protocol of advancedImageProtocols) {
     test(`${protocol} image follows siblings that grow`, async ({ ctx }) => {
-      skipKittyTests(test, protocol);
       const ps = await runFixture(
         "layout-shift.tsx",
         ["--src", "../../examples/images/house.png", "--protocol", protocol],
@@ -320,7 +310,6 @@ test.describe("vertical offset", () => {
       expectedImageLocation,
     } of verticalOffsetAppHeightCases) {
       test(`${protocol} image with ${label}`, async ({ ctx }) => {
-        skipKittyTests(test, protocol);
         const ps = await runFixture(
           "vertical-offset.tsx",
           [

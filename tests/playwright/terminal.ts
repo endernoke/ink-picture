@@ -42,7 +42,32 @@ class EventEmitter<T> {
   }
 }
 
-class TerminalProxy {
+/**
+ * What a terminal emulator has to offer to run a fixture in it and to check
+ * what ended up on screen. xterm.js (below) is used for everything except the
+ * kitty graphics protocol, which it does not implement faithfully; see
+ * `ghostty/terminal.ts` for that.
+ */
+export interface TestTerminal {
+  /** Feed output from the application into the terminal */
+  write(data: string): Promise<void>;
+  /** Listen for what the terminal sends back to the application */
+  onData(callback: (data: string) => void): Promise<() => void>;
+  getCols(): Promise<number>;
+  getRows(): Promise<number>;
+  resize(cols: number, rows: number): Promise<void>;
+  getBufferLine(line: number): Promise<string>;
+  /** The text of the screen, from the top down to the cursor's row */
+  getBufferAsString(): Promise<string>;
+  cellsContainGraphics(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): Promise<Array<{ x: number; y: number; hasGraphic: boolean }>>;
+}
+
+class TerminalProxy implements TestTerminal {
   private _page: Page;
   private _onDataEmitter = new EventEmitter<string>();
   private _isOnDataBridgeInitialized = false;
@@ -334,7 +359,7 @@ interface ExitStatus {
 export interface TerminalProcess {
   waitUntilReady: () => Promise<void>;
   write: (input: string) => Promise<void>;
-  /** Resize both the pseudo-terminal and the xterm.js terminal */
+  /** Resize both the pseudo-terminal and the terminal emulator */
   resize: (cols: number, rows: number) => Promise<void>;
   output: string;
   waitForExit: () => Promise<ExitStatus>;
@@ -349,7 +374,7 @@ export async function createTerminalProcess({
 }: {
   file: string;
   args: string[];
-  terminalProxy: TerminalProxy;
+  terminalProxy: TestTerminal;
   env?: Record<string, string>;
 }): Promise<TerminalProcess> {
   let exitResolve: (exitStatus: ExitStatus) => void;
@@ -446,7 +471,7 @@ export async function createTerminalProcess({
 export async function runFixture(
   fixture: string,
   args: string[],
-  terminalProxy: TerminalProxy,
+  terminalProxy: TestTerminal,
   env?: Record<string, string>,
 ): Promise<TerminalProcess> {
   const fixturePath = path.join(__dirname, "fixtures", fixture);

@@ -11,4 +11,7 @@ build
 /playwright/.cache/
 /playwright/.auth/
 
+# libghostty-vt, built by `pnpm build:libghostty`
+/tests/playwright/ghostty/.build/
+
 .claude/
