@@ -106,32 +106,30 @@ test.describe("advanced protocols", () => {
   }
 });
 
-// Skipping for now because there's currently a bug in xterm.js that does not overwrite image with text
-// See https://github.com/xtermjs/xterm.js/issues/5860
-test.describe
-  .skip("image persistence after exit", () => {
-    test.describe.configure({
-      retries: 2,
-    });
-
-    for (const protocol of advancedImageProtocols) {
-      test.fail(`${protocol}`, async ({ ctx }) => {
-        const ps = await runFixture(
-          "simple-image.tsx",
-          ["--src", "../../examples/images/house.png", "--protocol", protocol],
-          ctx.terminalProxy,
-        );
-        await ps.waitForExit();
-        const cells = await ctx.terminalProxy.cellsContainGraphics(0, 0, 4, 2);
-        for (const cell of cells) {
-          await expect(
-            cell.hasGraphic,
-            `Cell (${cell.x}, ${cell.y}) should contain graphics`,
-          ).toBe(true);
-        }
-      });
-    }
+test.describe("image persistence after exit", () => {
+  test.describe.configure({
+    retries: 2,
   });
+
+  for (const protocol of advancedImageProtocols) {
+    test.fail(`${protocol}`, async ({ ctx }) => {
+      skipKittyTests(test, protocol);
+      const ps = await runFixture(
+        "simple-image.tsx",
+        ["--src", "../../examples/images/house.png", "--protocol", protocol],
+        ctx.terminalProxy,
+      );
+      await ps.waitForExit();
+      const cells = await ctx.terminalProxy.cellsContainGraphics(0, 0, 4, 2);
+      for (const cell of cells) {
+        await expect(
+          cell.hasGraphic,
+          `Cell (${cell.x}, ${cell.y}) should contain graphics`,
+        ).toBe(true);
+      }
+    });
+  }
+});
 
 test.describe("percentage sizing", () => {
   test("100% size image", async ({ ctx }) => {
@@ -359,37 +357,34 @@ test.describe("vertical offset", () => {
   }
 });
 
-// Skipping for now because there's currently a bug in xterm.js that does not overwrite image with text
-// See https://github.com/xtermjs/xterm.js/issues/5860
-test.describe
-  .skip("background color", () => {
-    for (const protocol of ["sixel", "iterm2"]) {
-      test(`restores background color after ${protocol} image cleanup`, async ({
-        ctx,
-      }) => {
-        const ps = await runFixture(
-          "background-color.tsx",
-          [
-            "--src",
-            "../../examples/images/house.png",
-            "--protocol",
-            protocol,
-            "--bgColor",
-            "red",
-          ],
-          ctx.terminalProxy,
-        );
-        await ps.waitForExit();
-        const cells = await ctx.terminalProxy.getCellsBgColor(0, 0, 4, 2);
-        for (const cell of cells) {
-          await expect(
-            cell.color === 0xff0000,
-            `Cell (${cell.x}, ${cell.y}) should have the correct background color`,
-          ).toBe(true);
-        }
-      });
-    }
-  });
+test.describe("background color", () => {
+  for (const protocol of ["sixel", "iterm2"]) {
+    test(`restores background color after ${protocol} image cleanup`, async ({
+      ctx,
+    }) => {
+      const ps = await runFixture(
+        "background-color.tsx",
+        [
+          "--src",
+          "../../examples/images/house.png",
+          "--protocol",
+          protocol,
+          "--bgColor",
+          "red",
+        ],
+        ctx.terminalProxy,
+      );
+      await ps.waitForExit();
+      const cells = await ctx.terminalProxy.getCellsBgColor(0, 0, 4, 2);
+      for (const cell of cells) {
+        await expect(
+          cell.isPalette && cell.color === 1,
+          `Cell (${cell.x}, ${cell.y}) should have the correct background color`,
+        ).toBe(true);
+      }
+    });
+  }
+});
 
 test("renders with default sizing", async ({ ctx }) => {
   const ps = await runFixture(
