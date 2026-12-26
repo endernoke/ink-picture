@@ -7,16 +7,43 @@ export interface ImageBoxProps {
   alt?: string;
   error?: boolean;
   loaded?: boolean;
+  displayed?: boolean;
   children?: React.ReactNode;
 }
 
+function Placeholder({
+  alt,
+  error,
+  loaded,
+}: Pick<ImageBoxProps, "alt" | "error" | "loaded">) {
+  if (alt) {
+    return <Text color="gray">{alt}</Text>;
+  }
+  if (error) {
+    return (
+      <Text color="red">
+        X<Newline />
+        Load failed
+      </Text>
+    );
+  }
+  if (loaded) {
+    return <Text color="gray">Image</Text>;
+  }
+  return <Text color="gray">Loading image...</Text>;
+}
+
 const ImageBox = forwardRef<DOMElement, ImageBoxProps>(function ImageBox(
-  { width, height, alt, error, loaded, children },
+  { width, height, alt, error, loaded, displayed = true, children },
   ref,
 ) {
+  // Text-based protocols pass the image as children. The others draw it
+  // themselves, so once it is on screen there is nothing to render here.
+  const isImageShown = loaded && (children ? true : displayed);
+
   return (
     <Box ref={ref} flexDirection="column" width={width} height={height}>
-      {loaded && children ? (
+      {isImageShown ? (
         children
       ) : (
         <Box
@@ -25,16 +52,7 @@ const ImageBox = forwardRef<DOMElement, ImageBoxProps>(function ImageBox(
           justifyContent="center"
           overflow="hidden"
         >
-          {alt ? (
-            <Text color="gray">{alt}</Text>
-          ) : error ? (
-            <Text color="red">
-              X<Newline />
-              Load failed
-            </Text>
-          ) : (
-            <Text color="gray">Loading...</Text>
-          )}
+          <Placeholder alt={alt} error={error} loaded={loaded} />
         </Box>
       )}
     </Box>

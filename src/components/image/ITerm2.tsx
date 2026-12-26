@@ -37,7 +37,7 @@ function ITerm2Image(props: ImageProps) {
     return renderITerm2(imageData, { width: pixelWidth, height: pixelHeight });
   }, [imageData, pixelWidth, pixelHeight]);
 
-  useDirectRenderer({
+  const displayed = useDirectRenderer({
     containerRef,
     enabled: !!imageOutput,
     imageOutput: imageOutput ?? "",
@@ -53,6 +53,7 @@ function ITerm2Image(props: ImageProps) {
       alt={alt}
       error={error}
       loaded={!!imageOutput}
+      displayed={displayed}
     />
   );
 }

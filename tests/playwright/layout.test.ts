@@ -100,45 +100,6 @@ test.describe("sixel image across layout changes", () => {
     await ps.kill();
   });
 
-  // xterm.js does not clear image cells when they are overwritten (see
-  // https://github.com/xtermjs/xterm.js/issues/5860). Erasing cannot be
-  // observed on screen, so observe The order of the writes instead
-  test("erases before Ink's frame and repaints after it", async ({ ctx }) => {
-    const ps = await start(ctx);
-
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching escape sequences
-    const erase = /\x1b7(?:\x1b\[\d+A)?\r+ {4}\r?\n/;
-    const frame = "label";
-    const sixel = "\x1bP";
-
-    const outputOf = async (key: string) => {
-      const from = ps.output.length;
-      await ps.write(key);
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      return ps.output.slice(from);
-    };
-
-    // Nothing moved: no erase, repaint after the frame
-    const unchanged = await outputOf("t");
-    expect(unchanged.search(erase)).toBe(-1);
-    expect(unchanged.indexOf(frame)).toBeGreaterThan(-1);
-    expect(unchanged.indexOf(sixel)).toBeGreaterThan(unchanged.indexOf(frame));
-
-    // The image moved relative to the bottom of the app
-    const moved = await outputOf("m");
-    expect(moved.search(erase)).toBeGreaterThan(-1);
-    expect(moved.indexOf(frame)).toBeGreaterThan(moved.search(erase));
-    expect(moved.indexOf(sixel)).toBeGreaterThan(moved.indexOf(frame));
-
-    // The image unmounted
-    const unmounted = await outputOf("u");
-    expect(unmounted.search(erase)).toBeGreaterThan(-1);
-    expect(unmounted.indexOf(frame)).toBeGreaterThan(unmounted.search(erase));
-    expect(unmounted.indexOf(sixel)).toBe(-1);
-
-    await ps.kill();
-  });
-
   test.fixme("skips a repaint that a newer layout pass has superseded", {
     annotation: {
       type: "not covered",

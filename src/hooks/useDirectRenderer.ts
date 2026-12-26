@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import { cursorForward, cursorUp } from "../utils/ansiEscapes.js";
 import bgColorize from "../utils/bgColorize.js";
@@ -71,8 +72,13 @@ function isSamePlace(a: Position, b: Position) {
   );
 }
 
-export function useDirectRenderer(options: DirectRendererOptions) {
+/**
+ * Paints `imageOutput` over the container after every frame Ink writes.
+ * Returns whether the image is currently on screen.
+ */
+export function useDirectRenderer(options: DirectRendererOptions): boolean {
   const { containerRef } = options;
+  const [displayed, setDisplayed] = useState(false);
   const shouldCleanupRef = useRef(true);
   const paintedRef = useRef<Position | undefined>(undefined);
 
@@ -89,11 +95,14 @@ export function useDirectRenderer(options: DirectRendererOptions) {
     if (
       defaultVisibility(position, opt.stdout.rows, opt.stdout.columns) !==
       "full"
-    )
+    ) {
+      setDisplayed(false);
       return;
+    }
 
     writeImageToStdout(position, opt.imageOutput, opt.stdout);
     paintedRef.current = position;
+    setDisplayed(true);
   }, []);
 
   // Repaint after every frame Ink writes, since Ink clears the terminal on
@@ -129,12 +138,13 @@ export function useDirectRenderer(options: DirectRendererOptions) {
   }, [containerRef, erasePainted]);
 
   // Erase the image when this component re-renders or unmounts
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the image output is the trigger, not an input
   useLayoutEffect(() => {
     return () => {
       if (!shouldCleanupRef.current) return;
       erasePainted();
     };
-  });
+  }, [options.imageOutput, erasePainted]);
 
   useEffect(() => {
     function onExit() {
@@ -154,4 +164,6 @@ export function useDirectRenderer(options: DirectRendererOptions) {
       process.removeListener("SIGTERM", onSigInt);
     };
   }, []);
+
+  return displayed;
 }
