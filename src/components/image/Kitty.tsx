@@ -38,6 +38,7 @@ function KittyImage(props: ImageProps) {
   });
 
   const [imageId, setImageId] = useState<number | undefined>(undefined);
+  const [displayed, setDisplayed] = useState(false);
   const shouldCleanupRef = useRef(true);
 
   useEffect(() => {
@@ -74,8 +75,11 @@ function KittyImage(props: ImageProps) {
         stdout.write(makeKittyDeletion(lastPlacementRef.current.imageId, 1));
         lastPlacementRef.current = undefined;
       }
+      setDisplayed(false);
       return;
     }
+
+    setDisplayed(true);
 
     const last = lastPlacementRef.current;
     if (
@@ -147,6 +151,7 @@ function KittyImage(props: ImageProps) {
       alt={alt}
       error={error}
       loaded={!!imageId}
+      displayed={displayed}
     />
   );
 }

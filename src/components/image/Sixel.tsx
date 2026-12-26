@@ -37,7 +37,7 @@ function SixelImage(props: ImageProps) {
     return renderSixel(imageData);
   }, [imageData]);
 
-  useDirectRenderer({
+  const displayed = useDirectRenderer({
     containerRef,
     enabled: !!imageOutput,
     imageOutput: imageOutput ?? "",
@@ -53,6 +53,7 @@ function SixelImage(props: ImageProps) {
       alt={alt}
       error={error}
       loaded={!!imageOutput}
+      displayed={displayed}
     />
   );
 }

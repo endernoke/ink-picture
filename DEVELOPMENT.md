@@ -45,7 +45,7 @@ Sixel and iTerm2 images share the same rendering mechanism via `useDirectRendere
 
 - Via `useOnInkRender`, it registers a callback that writes the image output to `stdout` at the element's position after every frame Ink writes, using ANSI cursor movement sequences, so images are repainted right after Ink clears the terminal.
 - When the element moves, it erases the image from where it was last painted. This runs synchronously in the layout pass, before Ink writes the frame, because Ink skips writing a frame whose text is unchanged and would otherwise leave the old image on screen.
-- On unmount, it fills the image's bounding box with background-colored spaces (or plain spaces) to clean up the area.
+- When the image output changes or the component unmounts, it fills the image's bounding box with background-colored spaces (or plain spaces) to clean up the area.
 - `useBackgroundColor` walks up the React element tree to find the nearest ancestor with a `backgroundColor` style set, so clean-up spaces match the surrounding background.
 
 ### Kitty protocol
