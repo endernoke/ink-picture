@@ -1,6 +1,7 @@
 import { useStdout } from "ink";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { useImage } from "../../hooks/useImage.js";
+import { useKittyImage } from "../../hooks/useKittyImage.js";
 import { useMeasuredSize } from "../../hooks/useMeasuredSize.js";
 import { useOnInkRender } from "../../hooks/useOnInkRender.js";
 import { computePosition, type Position } from "../../hooks/usePosition.js";
@@ -9,10 +10,8 @@ import { useTerminalInfo } from "../../InkPictureProvider.js";
 import {
   makeKittyDeletion,
   makeKittyPlacement,
-  makeKittyTransmitChunks,
 } from "../../renderers/kitty.js";
 import { cursorForward, cursorUp } from "../../utils/ansiEscapes.js";
-import generateKittyId from "../../utils/generateKittyId.js";
 import ImageBox from "../ImageBox.js";
 import type { ImageProps } from "./protocol.js";
 
@@ -37,21 +36,8 @@ function KittyImage(props: ImageProps) {
     objectFit,
   });
 
-  const [imageId, setImageId] = useState<number | undefined>(undefined);
+  const imageId = useKittyImage(imageData, { keepOnExit: true })?.id;
   const [displayed, setDisplayed] = useState(false);
-  const shouldCleanupRef = useRef(true);
-
-  useEffect(() => {
-    if (!imageData) return;
-
-    const id = generateKittyId();
-    const base64Data = imageData.data.toString("base64");
-    const chunks = makeKittyTransmitChunks(id, base64Data);
-    for (const chunk of chunks) {
-      stdout.write(chunk);
-    }
-    setImageId(id);
-  }, [imageData, stdout.write]);
 
   const imageIdRef = useRef(imageId);
   imageIdRef.current = imageId;
@@ -115,33 +101,6 @@ function KittyImage(props: ImageProps) {
   }, [containerRef, stdout]);
 
   useOnInkRender(containerRef, place);
-
-  const onExit = useCallback(() => {
-    shouldCleanupRef.current = false;
-  }, []);
-
-  const onSigInt = useCallback(() => {
-    shouldCleanupRef.current = false;
-    process.exit();
-  }, []);
-
-  useEffect(() => {
-    process.on("exit", onExit);
-    process.on("SIGINT", onSigInt);
-    process.on("SIGTERM", onSigInt);
-
-    return () => {
-      process.removeListener("exit", onExit);
-      process.removeListener("SIGINT", onSigInt);
-      process.removeListener("SIGTERM", onSigInt);
-      if (!shouldCleanupRef.current) return;
-      if (!imageId) return;
-
-      // We always delete during unmount regardless of whether the image is placed
-      // in order to remove the image data from the terminal
-      stdout.write(makeKittyDeletion(imageId));
-    };
-  }, [imageId, onExit, onSigInt, stdout.write]);
 
   return (
     <ImageBox

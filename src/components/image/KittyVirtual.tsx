@@ -1,19 +1,13 @@
 import { Text, useStdout } from "ink";
-import React, { useLayoutEffect, useState } from "react";
+import React, { useMemo } from "react";
 import { useImage } from "../../hooks/useImage.js";
+import { useKittyImage } from "../../hooks/useKittyImage.js";
 import { useMeasuredSize } from "../../hooks/useMeasuredSize.js";
 import { useTerminalInfo } from "../../InkPictureProvider.js";
 import {
-  makeKittyDeletion,
-  makeKittyTransmitChunks,
-} from "../../renderers/kitty.js";
-import {
-  makeKittyVirtualPlacement,
   maxKittyVirtualSize,
   renderKittyVirtualPlaceholders,
 } from "../../renderers/kittyVirtual.js";
-import type { PngData } from "../../renderers/types.js";
-import generateKittyId from "../../utils/generateKittyId.js";
 import ImageBox from "../ImageBox.js";
 import type { ImageProps } from "./protocol.js";
 
@@ -37,60 +31,34 @@ function KittyVirtualImage({ src, width, height, alt, objectFit }: ImageProps) {
     mode: "png",
     objectFit,
   });
-  const [placement, setPlacement] = useState<{
-    imageData: PngData;
-    columns: number;
-    rows: number;
-    text: string;
-  }>();
-
-  useLayoutEffect(() => {
-    if (
-      !stdout.isTTY ||
-      tooLarge ||
-      !imageData ||
-      imageData.info.width !== pixelWidth ||
-      imageData.info.height !== pixelHeight
-    ) {
-      return;
-    }
-
-    const id = generateKittyId();
-    const chunks = makeKittyTransmitChunks(
-      id,
-      imageData.data.toString("base64"),
-    );
-    stdout.write(
-      chunks.join("") +
-        makeKittyVirtualPlacement(id, resolvedWidth, resolvedHeight),
-    );
-    setPlacement({
-      imageData,
-      columns: resolvedWidth,
-      rows: resolvedHeight,
-      text: renderKittyVirtualPlaceholders(id, resolvedWidth, resolvedHeight),
-    });
-
-    return () => {
-      stdout.write(makeKittyDeletion(id));
-    };
-  }, [
-    stdout,
-    imageData,
-    resolvedWidth,
-    resolvedHeight,
-    pixelWidth,
-    pixelHeight,
-    tooLarge,
-  ]);
-
-  const text =
+  const ready =
+    stdout.isTTY &&
     !tooLarge &&
-    placement?.imageData === imageData &&
-    placement?.columns === resolvedWidth &&
-    placement.rows === resolvedHeight
-      ? placement.text
-      : undefined;
+    imageData?.info.width === pixelWidth &&
+    imageData.info.height === pixelHeight;
+  const image = useKittyImage(ready ? imageData : undefined, {
+    virtualPlacement: { columns: resolvedWidth, rows: resolvedHeight },
+  });
+
+  // The image in the terminal lags one render behind when the source or size
+  // changes, so only show placeholders that match what was transmitted.
+  const current =
+    ready &&
+    image?.imageData === imageData &&
+    image?.virtualPlacement?.columns === resolvedWidth &&
+    image.virtualPlacement.rows === resolvedHeight;
+  const imageId = current ? image.id : undefined;
+  const text = useMemo(
+    () =>
+      imageId === undefined
+        ? undefined
+        : renderKittyVirtualPlaceholders(
+            imageId,
+            resolvedWidth,
+            resolvedHeight,
+          ),
+    [imageId, resolvedWidth, resolvedHeight],
+  );
 
   return (
     <ImageBox
